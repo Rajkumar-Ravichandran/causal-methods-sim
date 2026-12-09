@@ -1,6 +1,12 @@
 import pytest
 
 from causim.cli import run_scenario
+from causim.dgp import (
+    generate_confounded,
+    generate_did,
+    generate_did_violation,
+    generate_randomized,
+)
 
 
 @pytest.mark.parametrize(
@@ -63,3 +69,18 @@ def test_run_scenario_returns_reproducible_cli_contract() -> None:
 def test_unknown_scenario_fails_with_available_choices() -> None:
     with pytest.raises(SystemExit, match="unknown scenario: missing"):
         run_scenario("missing")
+
+
+@pytest.mark.parametrize("generator", [generate_randomized, generate_confounded])
+def test_individual_generators_reject_nonpositive_sample_sizes(generator) -> None:
+    with pytest.raises(ValueError, match="positive integer"):
+        generator(n=0)
+
+
+@pytest.mark.parametrize("generator", [generate_did, generate_did_violation])
+@pytest.mark.parametrize(
+    "kwargs, message", [({"n_units": 1}, "n_units"), ({"n_periods": 1}, "n_periods")]
+)
+def test_did_generators_require_treatment_and_time_contrasts(generator, kwargs, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        generator(**kwargs)

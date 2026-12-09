@@ -15,6 +15,18 @@ class ScenarioMeta:
     assumption_note: str
 
 
+def _validate_sample_size(n: int) -> None:
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        raise ValueError("n must be a positive integer")
+
+
+def _validate_did_dimensions(n_units: int, n_periods: int) -> None:
+    if isinstance(n_units, bool) or not isinstance(n_units, int) or n_units < 2:
+        raise ValueError("n_units must be an integer of at least 2")
+    if isinstance(n_periods, bool) or not isinstance(n_periods, int) or n_periods < 2:
+        raise ValueError("n_periods must be an integer of at least 2")
+
+
 def meta_randomized() -> ScenarioMeta:
     return ScenarioMeta(
         name="randomized",
@@ -24,6 +36,7 @@ def meta_randomized() -> ScenarioMeta:
 
 
 def generate_randomized(n: int = 5000, seed: int = 0) -> tuple[pd.DataFrame, ScenarioMeta]:
+    _validate_sample_size(n)
     rng = np.random.default_rng(seed)
     meta = meta_randomized()
     t = rng.binomial(1, 0.5, size=n)
@@ -42,6 +55,7 @@ def meta_confounded() -> ScenarioMeta:
 
 
 def generate_confounded(n: int = 8000, seed: int = 0) -> tuple[pd.DataFrame, ScenarioMeta]:
+    _validate_sample_size(n)
     rng = np.random.default_rng(seed)
     meta = meta_confounded()
     x = rng.normal(0, 1, size=n)
@@ -63,6 +77,7 @@ def meta_did() -> ScenarioMeta:
 def generate_did(
     n_units: int = 400, n_periods: int = 6, seed: int = 0
 ) -> tuple[pd.DataFrame, ScenarioMeta]:
+    _validate_did_dimensions(n_units, n_periods)
     rng = np.random.default_rng(seed)
     meta = meta_did()
     rows: list[dict] = []
@@ -97,6 +112,7 @@ def meta_did_violation() -> ScenarioMeta:
 def generate_did_violation(
     n_units: int = 400, n_periods: int = 6, seed: int = 0
 ) -> tuple[pd.DataFrame, ScenarioMeta]:
+    _validate_did_dimensions(n_units, n_periods)
     rng = np.random.default_rng(seed)
     meta = meta_did_violation()
     rows: list[dict] = []
