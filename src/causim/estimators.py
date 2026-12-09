@@ -83,9 +83,37 @@ def ipw_ate(df: pd.DataFrame) -> Estimate:
 
 
 def did_twfe(df: pd.DataFrame) -> Estimate:
-    work = df.copy()
+    required = {"unit", "period", "treated", "post", "outcome"}
+    missing = sorted(required.difference(df.columns))
+    if missing:
+        raise ValueError(f"DiD data is missing required columns: {', '.join(missing)}")
+    if df.empty:
+        raise ValueError("DiD data must contain at least one row")
+
+    work = _require_finite_numeric_columns(df, ("treated", "post", "outcome"))
+    for column in ("treated", "post"):
+        if not work[column].isin((0, 1)).all():
+            raise ValueError(f"{column} must contain only binary 0/1 values")
+    if work["unit"].isna().any() or work["period"].isna().any():
+        raise ValueError("unit and period must not contain missing values")
+    if work.duplicated(["unit", "period"]).any():
+        raise ValueError("DiD panel must contain at most one observation per unit and period")
+
+    treatment_counts = work.groupby("unit", observed=True)["treated"].nunique()
+    if (treatment_counts != 1).any():
+        raise ValueError("treated status must be constant within each unit")
+    if work["treated"].nunique() != 2:
+        raise ValueError("DiD data must contain both treated and control units")
+    post_counts = work.groupby("unit", observed=True)["post"].nunique()
+    if (post_counts != 2).any():
+        raise ValueError("each DiD unit must have observations in both pre and post periods")
+
     work["treat_post"] = work["treated"] * work["post"]
-    x = sm.add_constant(work[["treated", "post", "treat_post"]])
+    fixed_effects = pd.get_dummies(
+        work[["unit", "period"]].astype("category"), drop_first=True, dtype=float
+    )
+    x = pd.concat([fixed_effects, work[["treat_post"]]], axis=1)
+    x = sm.add_constant(x, has_constant="add")
     model = sm.OLS(work["outcome"], x).fit(cov_type="cluster", cov_kwds={"groups": work["unit"]})
     return Estimate(
         "did_twfe",

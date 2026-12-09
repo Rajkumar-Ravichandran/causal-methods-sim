@@ -7,7 +7,7 @@ from causim.dgp import (
     generate_did_violation,
     generate_randomized,
 )
-from causim.estimators import ipw_ate, naive_ate, ols_adjusted
+from causim.estimators import did_twfe, ipw_ate, naive_ate, ols_adjusted
 
 
 @pytest.mark.parametrize(
@@ -119,3 +119,62 @@ def test_individual_generators_reject_nonpositive_sample_sizes(generator) -> Non
 def test_did_generators_require_treatment_and_time_contrasts(generator, kwargs, message) -> None:
     with pytest.raises(ValueError, match=message):
         generator(**kwargs)
+
+
+def test_did_twfe_recovers_effect_with_unit_and_period_fixed_effects() -> None:
+    import pandas as pd
+
+    unit_effects = {"u1": -3.0, "u2": 1.5, "u3": 5.0, "u4": 2.0}
+    period_effects = {0: -2.0, 1: 0.5, 2: 3.0, 3: -1.0}
+    rows = []
+    for unit_index, (unit, unit_effect) in enumerate(unit_effects.items()):
+        treated = int(unit_index < 2)
+        for period, period_effect in period_effects.items():
+            post = int(period >= 2)
+            rows.append(
+                {
+                    "unit": unit,
+                    "period": period,
+                    "treated": treated,
+                    "post": post,
+                    "outcome": unit_effect + period_effect + 4.0 * treated * post,
+                }
+            )
+
+    estimate = did_twfe(pd.DataFrame(rows))
+
+    assert estimate.ate_hat == pytest.approx(4.0)
+
+
+def test_did_twfe_rejects_treatment_changes_within_unit() -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "unit": ["a", "a", "b", "b"],
+            "period": [0, 1, 0, 1],
+            "treated": [0, 1, 1, 1],
+            "post": [0, 1, 0, 1],
+            "outcome": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="treated status must be constant"):
+        did_twfe(df)
+
+
+def test_did_twfe_rejects_duplicate_unit_period_rows() -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "unit": ["a", "a", "b", "b", "a"],
+            "period": [0, 1, 0, 1, 1],
+            "treated": [1, 1, 0, 0, 1],
+            "post": [0, 1, 0, 1, 1],
+            "outcome": [1.0, 2.0, 3.0, 4.0, 2.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="at most one observation"):
+        did_twfe(df)
