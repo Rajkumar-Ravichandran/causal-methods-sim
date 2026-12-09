@@ -16,13 +16,21 @@ class Estimate:
     diagnostics: dict[str, float] = field(default_factory=dict)
 
 
+def _require_both_treatment_arms(df: pd.DataFrame) -> None:
+    observed = set(df["treatment"].dropna().unique())
+    if observed != {0, 1} or df["treatment"].isna().any():
+        raise ValueError("treatment must contain both binary arms 0 and 1 with no missing values")
+
+
 def naive_ate(df: pd.DataFrame) -> Estimate:
+    _require_both_treatment_arms(df)
     treated = df.loc[df["treatment"] == 1, "outcome"].mean()
     control = df.loc[df["treatment"] == 0, "outcome"].mean()
     return Estimate("naive_diff_in_means", float(treated - control))
 
 
 def ols_adjusted(df: pd.DataFrame) -> Estimate:
+    _require_both_treatment_arms(df)
     x = sm.add_constant(
         pd.DataFrame({"treatment": df["treatment"], "confounder": df["confounder"]})
     )
@@ -31,6 +39,7 @@ def ols_adjusted(df: pd.DataFrame) -> Estimate:
 
 
 def ipw_ate(df: pd.DataFrame) -> Estimate:
+    _require_both_treatment_arms(df)
     x = sm.add_constant(df[["confounder"]])
     raw_prop = sm.Logit(df["treatment"], x).fit(disp=0).predict()
     prop = np.clip(raw_prop, 0.05, 0.95)

@@ -7,6 +7,7 @@ from causim.dgp import (
     generate_did_violation,
     generate_randomized,
 )
+from causim.estimators import ipw_ate, naive_ate, ols_adjusted
 
 
 @pytest.mark.parametrize(
@@ -69,6 +70,19 @@ def test_run_scenario_returns_reproducible_cli_contract() -> None:
 def test_unknown_scenario_fails_with_available_choices() -> None:
     with pytest.raises(SystemExit, match="unknown scenario: missing"):
         run_scenario("missing")
+
+
+@pytest.mark.parametrize("estimator", [naive_ate, ols_adjusted, ipw_ate])
+@pytest.mark.parametrize("treatment", [[1, 1, 1], [0, 0, 0], [0, 1, None], [0, 1, 2]])
+def test_estimators_reject_missing_or_invalid_treatment_arms(estimator, treatment) -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {"treatment": treatment, "confounder": [0.1, -0.2, 0.3], "outcome": [1, 2, 3]}
+    )
+
+    with pytest.raises(ValueError, match="both binary arms 0 and 1"):
+        estimator(df)
 
 
 @pytest.mark.parametrize("generator", [generate_randomized, generate_confounded])
