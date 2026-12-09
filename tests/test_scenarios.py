@@ -6,8 +6,9 @@ from causim.dgp import (
     generate_did,
     generate_did_violation,
     generate_randomized,
+    generate_staggered,
 )
-from causim.estimators import did_twfe, ipw_ate, naive_ate, ols_adjusted
+from causim.estimators import did_staggered_twfe, did_twfe, ipw_ate, naive_ate, ols_adjusted
 
 
 @pytest.mark.parametrize(
@@ -55,6 +56,41 @@ def test_did_reports_unit_clustered_inference() -> None:
 
     assert estimate["clustered_se"] > 0
     assert 0 <= estimate["p_value"] <= 1
+
+
+def test_staggered_adoption_recovers_effect_with_clustered_inference() -> None:
+    result = run_scenario("staggered", seed=42)
+    estimate = result["estimates"][0]
+
+    assert estimate["estimator"] == "staggered_twfe"
+    assert abs(estimate["bias"]) < 0.35
+    assert estimate["clustered_se"] > 0
+    assert 0 <= estimate["p_value"] <= 1
+    assert "different periods across cohorts" in result["assumption_note"]
+
+
+def test_staggered_estimator_rejects_static_treatment() -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "unit": ["a", "a", "b", "b"],
+            "period": [0, 1, 0, 1],
+            "treatment": [0, 0, 1, 1],
+            "outcome": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="treatment adoption over time"):
+        did_staggered_twfe(df)
+
+
+def test_staggered_generator_rejects_too_few_periods() -> None:
+    with pytest.raises(ValueError, match="at least 4 periods"):
+        generate_staggered(n_units=10, n_periods=3)
+
+    with pytest.raises(ValueError, match="at least 4 units"):
+        generate_staggered(n_units=3, n_periods=8)
 
 
 def test_run_scenario_returns_reproducible_cli_contract() -> None:

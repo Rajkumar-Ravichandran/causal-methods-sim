@@ -40,7 +40,7 @@
 
 - [x] `causim run --scenario all`
 - [x] `CASE_STUDY.md`, README with critic FAQ
-- [ ] Opus pass: add staggered adoption scenario (wave 1.1)
+- [x] Wave 1.1: add homogeneous staggered adoption with never-treated controls and clustered TWFE inference
 
 ## Task 5 — CI
 

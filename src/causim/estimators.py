@@ -128,6 +128,45 @@ def did_twfe(df: pd.DataFrame) -> Estimate:
     )
 
 
+def did_staggered_twfe(df: pd.DataFrame) -> Estimate:
+    """Estimate a homogeneous staggered-adoption effect with unit/time fixed effects."""
+    required = {"unit", "period", "treatment", "outcome"}
+    missing = sorted(required.difference(df.columns))
+    if missing:
+        raise ValueError(f"staggered DiD data is missing required columns: {', '.join(missing)}")
+    if df.empty:
+        raise ValueError("staggered DiD data must contain at least one row")
+
+    work = _require_finite_numeric_columns(df, ("treatment", "outcome"))
+    if not work["treatment"].isin((0, 1)).all():
+        raise ValueError("treatment must contain only binary 0/1 values")
+    if work["unit"].isna().any() or work["period"].isna().any():
+        raise ValueError("unit and period must not contain missing values")
+    if work.duplicated(["unit", "period"]).any():
+        raise ValueError(
+            "staggered DiD panel must contain at most one observation per unit and period"
+        )
+    treatment_counts = work.groupby("unit", observed=True)["treatment"].nunique()
+    if (treatment_counts > 1).sum() == 0:
+        raise ValueError("staggered DiD data must include treatment adoption over time")
+    if work["treatment"].nunique() != 2:
+        raise ValueError("staggered DiD data must contain treated and untreated observations")
+
+    fixed_effects = pd.get_dummies(
+        work[["unit", "period"]].astype("category"), drop_first=True, dtype=float
+    )
+    x = sm.add_constant(pd.concat([fixed_effects, work[["treatment"]]], axis=1), has_constant="add")
+    model = sm.OLS(work["outcome"], x).fit(cov_type="cluster", cov_kwds={"groups": work["unit"]})
+    return Estimate(
+        "staggered_twfe",
+        float(model.params["treatment"]),
+        {
+            "clustered_se": float(model.bse["treatment"]),
+            "p_value": float(model.pvalues["treatment"]),
+        },
+    )
+
+
 def run_for_scenario(name: str, df: pd.DataFrame) -> list[Estimate]:
     if name == "randomized":
         return [naive_ate(df.rename(columns={"treatment": "treatment"}))]
@@ -135,4 +174,6 @@ def run_for_scenario(name: str, df: pd.DataFrame) -> list[Estimate]:
         return [naive_ate(df), ols_adjusted(df), ipw_ate(df)]
     if name in ("did", "did_violation"):
         return [did_twfe(df)]
+    if name == "staggered":
+        return [did_staggered_twfe(df)]
     raise ValueError(f"unknown scenario {name}")

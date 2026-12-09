@@ -28,7 +28,7 @@ You choose an estimator **after** you name the violated assumption, not after yo
 
 _IPW with extreme propensity scores_ blows up variance. This demo clips propensities to `[0.05, 0.95]` and reports the raw propensity range, clipped fraction, and treated/control effective sample sizes. Production analysis still needs overlap review.
 
-The two-way fixed-effects DiD reports standard errors clustered by unit to account for repeated observations within each unit.
+The two-way fixed-effects DiD reports standard errors clustered by unit to account for repeated observations within each unit. The `staggered` scenario simulates two adoption cohorts and never-treated controls, with a homogeneous effect, no anticipation, and parallel untreated trends. It uses a separate unit and period fixed-effects estimator with unit-clustered inference. This design does not claim conventional TWFE is valid with heterogeneous effects or already-treated comparisons.
 
 ## Critic FAQ
 

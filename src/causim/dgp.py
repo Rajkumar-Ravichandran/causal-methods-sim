@@ -145,9 +145,60 @@ def generate_did_violation(
     return pd.DataFrame(rows), meta
 
 
+def meta_staggered() -> ScenarioMeta:
+    return ScenarioMeta(
+        name="staggered",
+        true_ate=2.0,
+        assumption_note=(
+            "Treatment starts in different periods across cohorts; effects are homogeneous, "
+            "with no anticipation and parallel untreated trends."
+        ),
+    )
+
+
+def generate_staggered(
+    n_units: int = 400, n_periods: int = 8, seed: int = 0
+) -> tuple[pd.DataFrame, ScenarioMeta]:
+    """Generate a balanced panel with staggered adoption and never-treated controls."""
+    _validate_did_dimensions(n_units, n_periods)
+    _validate_seed(seed)
+    if n_periods < 4:
+        raise ValueError("staggered adoption requires at least 4 periods")
+    if n_units < 4:
+        raise ValueError("staggered adoption requires at least 4 units")
+
+    rng = np.random.default_rng(seed)
+    meta = meta_staggered()
+    cohort_options = np.array([2, n_periods - 1, None], dtype=object)
+    cohorts = np.resize(cohort_options, n_units)
+    rng.shuffle(cohorts)
+    unit_effects = rng.normal(0, 2, size=n_units)
+    period_effects = rng.normal(0, 0.5, size=n_periods).cumsum()
+    rows: list[dict] = []
+    for unit, first_treatment in enumerate(cohorts):
+        for period in range(n_periods):
+            treatment = int(first_treatment is not None and period >= first_treatment)
+            outcome = (
+                unit_effects[unit]
+                + period_effects[period]
+                + meta.true_ate * treatment
+                + rng.normal(0, 0.5)
+            )
+            rows.append(
+                {
+                    "unit": unit,
+                    "period": period,
+                    "treatment": treatment,
+                    "outcome": outcome,
+                }
+            )
+    return pd.DataFrame(rows), meta
+
+
 GENERATORS = {
     "randomized": generate_randomized,
     "confounded": generate_confounded,
     "did": generate_did,
     "did_violation": generate_did_violation,
+    "staggered": generate_staggered,
 }
