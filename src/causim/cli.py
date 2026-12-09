@@ -23,6 +23,7 @@ def run_scenario(name: str, seed: int = 0) -> dict:
                 "ate_hat": round(est.ate_hat, 4),
                 "true_ate": meta.true_ate,
                 "bias": round(bias, 4),
+                **{key: round(value, 4) for key, value in est.diagnostics.items()},
             }
         )
     return {
@@ -57,6 +58,13 @@ def main(argv: list[str] | None = None) -> None:
             print(
                 f"  {row['estimator']}: hat={row['ate_hat']} true={row['true_ate']} bias={row['bias']}"
             )
+            diagnostics = {
+                key: value
+                for key, value in row.items()
+                if key.startswith(("propensity_", "clipped_", "ess_"))
+            }
+            if diagnostics:
+                print(f"    IPW diagnostics: {diagnostics}")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -13,6 +13,7 @@ import statsmodels.api as sm
 class Estimate:
     name: str
     ate_hat: float
+    diagnostics: dict[str, float] = field(default_factory=dict)
 
 
 def naive_ate(df: pd.DataFrame) -> Estimate:
@@ -31,13 +32,27 @@ def ols_adjusted(df: pd.DataFrame) -> Estimate:
 
 def ipw_ate(df: pd.DataFrame) -> Estimate:
     x = sm.add_constant(df[["confounder"]])
-    prop = sm.Logit(df["treatment"], x).fit(disp=0).predict()
-    prop = np.clip(prop, 0.05, 0.95)
+    raw_prop = sm.Logit(df["treatment"], x).fit(disp=0).predict()
+    prop = np.clip(raw_prop, 0.05, 0.95)
     w1 = df["treatment"] / prop
     w0 = (1 - df["treatment"]) / (1 - prop)
     y1 = (w1 * df["outcome"]).sum() / w1.sum()
     y0 = (w0 * df["outcome"]).sum() / w0.sum()
-    return Estimate("ipw", float(y1 - y0))
+
+    def effective_sample_size(weights: pd.Series) -> float:
+        return float(weights.sum() ** 2 / (weights.pow(2).sum()))
+
+    return Estimate(
+        "ipw",
+        float(y1 - y0),
+        {
+            "propensity_min": float(raw_prop.min()),
+            "propensity_max": float(raw_prop.max()),
+            "clipped_fraction": float((raw_prop != prop).mean()),
+            "ess_treated": effective_sample_size(w1),
+            "ess_control": effective_sample_size(w0),
+        },
+    )
 
 
 def did_twfe(df: pd.DataFrame) -> Estimate:

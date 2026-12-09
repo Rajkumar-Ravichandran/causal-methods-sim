@@ -17,7 +17,7 @@ You choose an estimator **after** you name the violated assumption, not after yo
 
 ## Failure mode
 
-_IPW with extreme propensity scores_ blows up variance. This demo clips propensities to `[0.05, 0.95]`. Production code needs overlap diagnostics.
+_IPW with extreme propensity scores_ blows up variance. This demo clips propensities to `[0.05, 0.95]` and reports the raw propensity range, clipped fraction, and treated/control effective sample sizes. Production analysis still needs overlap review.
 
 ## Critic FAQ
 

@@ -24,6 +24,16 @@ def test_naive_biased_under_confounding() -> None:
     assert abs(naive["bias"]) > 0.5
 
 
+def test_ipw_reports_overlap_and_weight_concentration() -> None:
+    out = run_scenario("confounded", seed=42)
+    ipw = next(row for row in out["estimates"] if row["estimator"] == "ipw")
+
+    assert 0 <= ipw["propensity_min"] <= ipw["propensity_max"] <= 1
+    assert 0 <= ipw["clipped_fraction"] <= 1
+    assert 0 < ipw["ess_treated"] <= out["n_rows"]
+    assert 0 < ipw["ess_control"] <= out["n_rows"]
+
+
 def test_did_violation_increases_bias() -> None:
     ok = run_scenario("did", seed=1)
     bad = run_scenario("did_violation", seed=1)
