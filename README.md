@@ -19,6 +19,8 @@ You choose an estimator **after** you name the violated assumption, not after yo
 
 _IPW with extreme propensity scores_ blows up variance. This demo clips propensities to `[0.05, 0.95]` and reports the raw propensity range, clipped fraction, and treated/control effective sample sizes. Production analysis still needs overlap review.
 
+The two-way fixed-effects DiD reports standard errors clustered by unit to account for repeated observations within each unit.
+
 ## Critic FAQ
 
 **Skeptic:** “This is toy data.”  

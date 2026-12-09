@@ -59,8 +59,15 @@ def did_twfe(df: pd.DataFrame) -> Estimate:
     work = df.copy()
     work["treat_post"] = work["treated"] * work["post"]
     x = sm.add_constant(work[["treated", "post", "treat_post"]])
-    model = sm.OLS(work["outcome"], x).fit()
-    return Estimate("did_twfe", float(model.params["treat_post"]))
+    model = sm.OLS(work["outcome"], x).fit(cov_type="cluster", cov_kwds={"groups": work["unit"]})
+    return Estimate(
+        "did_twfe",
+        float(model.params["treat_post"]),
+        {
+            "clustered_se": float(model.bse["treat_post"]),
+            "p_value": float(model.pvalues["treat_post"]),
+        },
+    )
 
 
 def run_for_scenario(name: str, df: pd.DataFrame) -> list[Estimate]:

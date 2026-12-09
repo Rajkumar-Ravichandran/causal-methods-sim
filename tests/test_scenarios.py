@@ -42,6 +42,14 @@ def test_did_violation_increases_bias() -> None:
     assert bad_bias > ok_bias + 0.3
 
 
+def test_did_reports_unit_clustered_inference() -> None:
+    out = run_scenario("did", seed=42)
+    estimate = out["estimates"][0]
+
+    assert estimate["clustered_se"] > 0
+    assert 0 <= estimate["p_value"] <= 1
+
+
 def test_run_scenario_returns_reproducible_cli_contract() -> None:
     first = run_scenario("randomized", seed=11)
     second = run_scenario("randomized", seed=11)

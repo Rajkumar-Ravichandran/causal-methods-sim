@@ -65,6 +65,11 @@ def main(argv: list[str] | None = None) -> None:
             }
             if diagnostics:
                 print(f"    IPW diagnostics: {diagnostics}")
+            inference = {
+                key: value for key, value in row.items() if key in {"clustered_se", "p_value"}
+            }
+            if inference:
+                print(f"    Clustered inference: {inference}")
 
 
 if __name__ == "__main__":
