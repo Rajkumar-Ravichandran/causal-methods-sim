@@ -17,12 +17,28 @@ class Estimate:
 
 
 def _require_both_treatment_arms(df: pd.DataFrame) -> None:
+    if "treatment" not in df.columns:
+        raise ValueError("treatment column is required")
     observed = set(df["treatment"].dropna().unique())
     if observed != {0, 1} or df["treatment"].isna().any():
         raise ValueError("treatment must contain both binary arms 0 and 1 with no missing values")
 
 
+def _require_finite_numeric_columns(df: pd.DataFrame, columns: tuple[str, ...]) -> pd.DataFrame:
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise ValueError(f"required estimator columns are missing: {', '.join(missing)}")
+    normalized = df.copy()
+    for column in columns:
+        values = pd.to_numeric(normalized[column], errors="coerce")
+        if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
+            raise ValueError(f"{column} must contain only finite numeric values")
+        normalized[column] = values
+    return normalized
+
+
 def naive_ate(df: pd.DataFrame) -> Estimate:
+    df = _require_finite_numeric_columns(df, ("outcome",))
     _require_both_treatment_arms(df)
     treated = df.loc[df["treatment"] == 1, "outcome"].mean()
     control = df.loc[df["treatment"] == 0, "outcome"].mean()
@@ -30,6 +46,7 @@ def naive_ate(df: pd.DataFrame) -> Estimate:
 
 
 def ols_adjusted(df: pd.DataFrame) -> Estimate:
+    df = _require_finite_numeric_columns(df, ("outcome", "confounder"))
     _require_both_treatment_arms(df)
     x = sm.add_constant(
         pd.DataFrame({"treatment": df["treatment"], "confounder": df["confounder"]})
@@ -39,6 +56,7 @@ def ols_adjusted(df: pd.DataFrame) -> Estimate:
 
 
 def ipw_ate(df: pd.DataFrame) -> Estimate:
+    df = _require_finite_numeric_columns(df, ("outcome", "confounder"))
     _require_both_treatment_arms(df)
     x = sm.add_constant(df[["confounder"]])
     raw_prop = sm.Logit(df["treatment"], x).fit(disp=0).predict()

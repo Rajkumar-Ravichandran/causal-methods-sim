@@ -85,6 +85,27 @@ def test_estimators_reject_missing_or_invalid_treatment_arms(estimator, treatmen
         estimator(df)
 
 
+@pytest.mark.parametrize(
+    "estimator,column,value",
+    [
+        (naive_ate, "outcome", float("nan")),
+        (ols_adjusted, "confounder", float("inf")),
+        (ipw_ate, "outcome", "not numeric"),
+    ],
+)
+def test_estimators_reject_nonfinite_or_nonnumeric_data(estimator, column, value) -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {"treatment": [0, 1, 0, 1], "confounder": [0.1, 0.2, -0.1, -0.2], "outcome": [1, 2, 3, 4]}
+    )
+    df[column] = df[column].astype(object)
+    df.loc[0, column] = value
+
+    with pytest.raises(ValueError, match=f"{column} must contain only finite numeric values"):
+        estimator(df)
+
+
 @pytest.mark.parametrize("generator", [generate_randomized, generate_confounded])
 def test_individual_generators_reject_nonpositive_sample_sizes(generator) -> None:
     with pytest.raises(ValueError, match="positive integer"):
