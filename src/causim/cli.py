@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 
+import numpy as np
+
 from causim.dgp import GENERATORS
 from causim.estimators import run_for_scenario
 
@@ -34,6 +36,50 @@ def run_scenario(name: str, seed: int = 0) -> dict:
     }
 
 
+def run_monte_carlo(name: str, repetitions: int = 100, seed: int = 0) -> dict:
+    if isinstance(repetitions, bool) or not isinstance(repetitions, int) or repetitions < 2:
+        raise ValueError("repetitions must be an integer of at least 2")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ValueError("seed must be a non-negative integer")
+    if name not in GENERATORS:
+        raise SystemExit(f"unknown scenario: {name}; choose from {sorted(GENERATORS)}")
+    runs = []
+    for offset in range(repetitions):
+        frame, meta = GENERATORS[name](seed=seed + offset)
+        runs.append((frame, meta, run_for_scenario(name, frame)))
+    true_ate = runs[0][1].true_ate
+    summaries = []
+    estimator_names = [estimate.name for estimate in runs[0][2]]
+    for estimator in estimator_names:
+        estimates = np.array(
+            [
+                next(result.ate_hat for result in run_estimates if result.name == estimator)
+                for _, _, run_estimates in runs
+            ],
+            dtype=float,
+        )
+        errors = estimates - true_ate
+        summaries.append(
+            {
+                "estimator": estimator,
+                "true_ate": true_ate,
+                "mean_estimate": float(np.mean(estimates)),
+                "empirical_bias": float(np.mean(errors)),
+                "rmse": float(np.sqrt(np.mean(errors**2))),
+                "estimate_sd": float(np.std(estimates, ddof=1)),
+                "mc_se_mean": float(np.std(estimates, ddof=1) / np.sqrt(repetitions)),
+            }
+        )
+    return {
+        "scenario": runs[0][1].name,
+        "assumption_note": runs[0][1].assumption_note,
+        "seed_start": seed,
+        "repetitions": repetitions,
+        "n_rows_per_replication": len(runs[0][0]),
+        "estimates": summaries,
+    }
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run causal method scenarios.")
     parser.add_argument(
@@ -43,11 +89,19 @@ def main(argv: list[str] | None = None) -> None:
         help="scenario name or 'all'",
     )
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--repetitions", type=int, default=1, help="independent seeds for a Monte Carlo summary"
+    )
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
 
     names = sorted(GENERATORS) if args.scenario == "all" else [args.scenario]
-    results = [run_scenario(n, seed=args.seed) for n in names]
+    if args.repetitions < 1:
+        parser.error("--repetitions must be a positive integer")
+    if args.repetitions == 1:
+        results = [run_scenario(n, seed=args.seed) for n in names]
+    else:
+        results = [run_monte_carlo(n, repetitions=args.repetitions, seed=args.seed) for n in names]
     if args.as_json:
         print(json.dumps(results if len(results) > 1 else results[0], indent=2))
         return
@@ -55,9 +109,17 @@ def main(argv: list[str] | None = None) -> None:
         print(f"\n== {r['scenario']} ==")
         print(r["assumption_note"])
         for row in r["estimates"]:
-            print(
-                f"  {row['estimator']}: hat={row['ate_hat']} true={row['true_ate']} bias={row['bias']}"
-            )
+            if "ate_hat" in row:
+                print(
+                    f"  {row['estimator']}: hat={row['ate_hat']} "
+                    f"true={row['true_ate']} bias={row['bias']}"
+                )
+            else:
+                print(
+                    f"  {row['estimator']}: mean={row['mean_estimate']:.4f} "
+                    f"bias={row['empirical_bias']:.4f} rmse={row['rmse']:.4f} "
+                    f"sd={row['estimate_sd']:.4f}"
+                )
             diagnostics = {
                 key: value
                 for key, value in row.items()

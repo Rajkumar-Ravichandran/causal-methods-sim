@@ -11,6 +11,15 @@ make demo
 make check
 ```
 
+Run independent seeds to measure estimator performance across replications:
+
+```bash
+causim confounded --seed 10 --repetitions 200 --json
+```
+
+The Monte Carlo summary reports mean estimate, empirical bias, RMSE, estimate standard deviation,
+and Monte Carlo standard error of the mean. A single-seed run remains the default.
+
 ## What decision this enables
 
 You choose an estimator **after** you name the violated assumption, not after you pick the smallest p-value.

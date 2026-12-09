@@ -1,6 +1,6 @@
 import pytest
 
-from causim.cli import run_scenario
+from causim.cli import main, run_monte_carlo, run_scenario
 from causim.dgp import (
     generate_confounded,
     generate_did,
@@ -70,6 +70,36 @@ def test_run_scenario_returns_reproducible_cli_contract() -> None:
 def test_unknown_scenario_fails_with_available_choices() -> None:
     with pytest.raises(SystemExit, match="unknown scenario: missing"):
         run_scenario("missing")
+
+
+def test_monte_carlo_summary_is_reproducible_and_reports_error_metrics() -> None:
+    first = run_monte_carlo("randomized", repetitions=4, seed=11)
+    second = run_monte_carlo("randomized", repetitions=4, seed=11)
+
+    assert first == second
+    assert first["repetitions"] == 4
+    assert first["seed_start"] == 11
+    row = first["estimates"][0]
+    assert row["estimator"] == "naive_diff_in_means"
+    assert row["rmse"] >= abs(row["empirical_bias"])
+    assert row["estimate_sd"] > 0
+    assert row["mc_se_mean"] == pytest.approx(row["estimate_sd"] / 2)
+
+
+@pytest.mark.parametrize("repetitions", [0, 1, 1.5, True])
+def test_monte_carlo_rejects_invalid_repetition_count(repetitions) -> None:
+    with pytest.raises(ValueError, match="repetitions must be an integer of at least 2"):
+        run_monte_carlo("randomized", repetitions=repetitions)
+
+
+def test_cli_displays_monte_carlo_summary(capsys) -> None:
+    main(["randomized", "--seed", "5", "--repetitions", "3", "--json"])
+
+    import json
+
+    output = json.loads(capsys.readouterr().out)
+    assert output["repetitions"] == 3
+    assert output["estimates"][0]["rmse"] > 0
 
 
 @pytest.mark.parametrize("estimator", [naive_ate, ols_adjusted, ipw_ate])
