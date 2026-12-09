@@ -210,6 +210,23 @@ def test_did_twfe_rejects_duplicate_unit_period_rows() -> None:
         did_twfe(df)
 
 
+def test_did_twfe_rejects_inconsistent_pre_post_status_within_period() -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "unit": ["treated", "treated", "control", "control"],
+            "period": [0, 1, 0, 1],
+            "treated": [1, 1, 0, 0],
+            "post": [0, 1, 1, 0],
+            "outcome": [1.0, 2.0, 3.0, 4.0],
+        }
+    )
+
+    with pytest.raises(ValueError, match="post status must be consistent within each period"):
+        did_twfe(df)
+
+
 @pytest.mark.parametrize(
     "generator",
     [generate_randomized, generate_confounded, generate_did, generate_did_violation],

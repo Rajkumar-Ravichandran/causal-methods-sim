@@ -107,6 +107,9 @@ def did_twfe(df: pd.DataFrame) -> Estimate:
     post_counts = work.groupby("unit", observed=True)["post"].nunique()
     if (post_counts != 2).any():
         raise ValueError("each DiD unit must have observations in both pre and post periods")
+    period_post_counts = work.groupby("period", observed=True)["post"].nunique()
+    if (period_post_counts != 1).any():
+        raise ValueError("post status must be consistent within each period")
 
     work["treat_post"] = work["treated"] * work["post"]
     fixed_effects = pd.get_dummies(
