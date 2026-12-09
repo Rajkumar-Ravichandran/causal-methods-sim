@@ -178,3 +178,13 @@ def test_did_twfe_rejects_duplicate_unit_period_rows() -> None:
 
     with pytest.raises(ValueError, match="at most one observation"):
         did_twfe(df)
+
+
+@pytest.mark.parametrize(
+    "generator",
+    [generate_randomized, generate_confounded, generate_did, generate_did_violation],
+)
+@pytest.mark.parametrize("seed", [-1, 1.5, True])
+def test_scenario_generators_reject_invalid_seeds(generator, seed) -> None:
+    with pytest.raises(ValueError, match="seed must be a non-negative integer"):
+        generator(seed=seed)
