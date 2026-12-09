@@ -30,3 +30,18 @@ def test_did_violation_increases_bias() -> None:
     ok_bias = abs(ok["estimates"][0]["bias"])
     bad_bias = abs(bad["estimates"][0]["bias"])
     assert bad_bias > ok_bias + 0.3
+
+
+def test_run_scenario_returns_reproducible_cli_contract() -> None:
+    first = run_scenario("randomized", seed=11)
+    second = run_scenario("randomized", seed=11)
+
+    assert first == second
+    assert first["scenario"] == "randomized"
+    assert first["n_rows"] == 5000
+    assert {"estimator", "ate_hat", "true_ate", "bias"} <= set(first["estimates"][0])
+
+
+def test_unknown_scenario_fails_with_available_choices() -> None:
+    with pytest.raises(SystemExit, match="unknown scenario: missing"):
+        run_scenario("missing")
