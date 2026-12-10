@@ -122,6 +122,21 @@ def test_monte_carlo_summary_is_reproducible_and_reports_error_metrics() -> None
     assert row["mc_se_mean"] == pytest.approx(row["estimate_sd"] / 2)
 
 
+@pytest.mark.parametrize("scenario", ["did", "staggered"])
+def test_monte_carlo_reports_clustered_interval_calibration(scenario: str) -> None:
+    result = run_monte_carlo(scenario, repetitions=4, seed=11)
+    row = result["estimates"][0]
+
+    assert 0 <= row["normal_95_ci_coverage"] <= 1
+    assert row["normal_95_ci_mean_width"] > 0
+
+
+def test_monte_carlo_omits_interval_calibration_without_standard_errors() -> None:
+    result = run_monte_carlo("randomized", repetitions=4, seed=11)
+
+    assert not any(key.startswith("normal_95_ci_") for key in result["estimates"][0])
+
+
 @pytest.mark.parametrize("repetitions", [0, 1, 1.5, True])
 def test_monte_carlo_rejects_invalid_repetition_count(repetitions) -> None:
     with pytest.raises(ValueError, match="repetitions must be an integer of at least 2"):
