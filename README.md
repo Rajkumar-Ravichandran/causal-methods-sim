@@ -19,6 +19,9 @@ causim confounded --seed 10 --repetitions 200 --json
 
 The Monte Carlo summary reports mean estimate, empirical bias, RMSE, estimate standard deviation,
 and Monte Carlo standard error of the mean. A single-seed run remains the default.
+For estimators that report unit-clustered standard errors, repeated runs also report empirical
+coverage and mean width for normal-approximation 95% confidence intervals. Coverage is a simulation
+diagnostic, not a guarantee that the interval is valid under every data-generating process.
 
 ## What decision this enables
 

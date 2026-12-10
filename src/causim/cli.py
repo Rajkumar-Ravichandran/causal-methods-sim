@@ -10,6 +10,8 @@ import numpy as np
 from causim.dgp import GENERATORS
 from causim.estimators import run_for_scenario
 
+_NORMAL_95_CRITICAL_VALUE = 1.96
+
 
 def run_scenario(name: str, seed: int = 0) -> dict:
     if name not in GENERATORS:
@@ -51,25 +53,33 @@ def run_monte_carlo(name: str, repetitions: int = 100, seed: int = 0) -> dict:
     summaries = []
     estimator_names = [estimate.name for estimate in runs[0][2]]
     for estimator in estimator_names:
-        estimates = np.array(
-            [
-                next(result.ate_hat for result in run_estimates if result.name == estimator)
-                for _, _, run_estimates in runs
-            ],
-            dtype=float,
-        )
+        estimator_runs = [
+            next(result for result in run_estimates if result.name == estimator)
+            for _, _, run_estimates in runs
+        ]
+        estimates = np.array([result.ate_hat for result in estimator_runs], dtype=float)
         errors = estimates - true_ate
-        summaries.append(
-            {
-                "estimator": estimator,
-                "true_ate": true_ate,
-                "mean_estimate": float(np.mean(estimates)),
-                "empirical_bias": float(np.mean(errors)),
-                "rmse": float(np.sqrt(np.mean(errors**2))),
-                "estimate_sd": float(np.std(estimates, ddof=1)),
-                "mc_se_mean": float(np.std(estimates, ddof=1) / np.sqrt(repetitions)),
-            }
-        )
+        summary = {
+            "estimator": estimator,
+            "true_ate": true_ate,
+            "mean_estimate": float(np.mean(estimates)),
+            "empirical_bias": float(np.mean(errors)),
+            "rmse": float(np.sqrt(np.mean(errors**2))),
+            "estimate_sd": float(np.std(estimates, ddof=1)),
+            "mc_se_mean": float(np.std(estimates, ddof=1) / np.sqrt(repetitions)),
+        }
+        if all("clustered_se" in result.diagnostics for result in estimator_runs):
+            standard_errors = np.array(
+                [result.diagnostics["clustered_se"] for result in estimator_runs]
+            )
+            half_widths = _NORMAL_95_CRITICAL_VALUE * standard_errors
+            summary.update(
+                {
+                    "normal_95_ci_coverage": float(np.mean(np.abs(errors) <= half_widths)),
+                    "normal_95_ci_mean_width": float(np.mean(2 * half_widths)),
+                }
+            )
+        summaries.append(summary)
     return {
         "scenario": runs[0][1].name,
         "assumption_note": runs[0][1].assumption_note,
@@ -127,6 +137,11 @@ def main(argv: list[str] | None = None) -> None:
             }
             if diagnostics:
                 print(f"    IPW diagnostics: {diagnostics}")
+            interval_metrics = {
+                key: value for key, value in row.items() if key.startswith("normal_95_ci_")
+            }
+            if interval_metrics:
+                print(f"    Normal-approximation 95% CI metrics: {interval_metrics}")
             inference = {
                 key: value for key, value in row.items() if key in {"clustered_se", "p_value"}
             }
