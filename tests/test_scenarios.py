@@ -85,6 +85,22 @@ def test_staggered_estimator_rejects_static_treatment() -> None:
         did_staggered_twfe(df)
 
 
+def test_staggered_estimator_rejects_treatment_reversal() -> None:
+    import pandas as pd
+
+    df = pd.DataFrame(
+        {
+            "unit": ["adopter"] * 3 + ["control"] * 3,
+            "period": [0, 1, 2, 0, 1, 2],
+            "treatment": [0, 1, 0, 0, 0, 0],
+            "outcome": [1.0, 2.0, 3.0, 0.5, 1.5, 2.5],
+        }
+    )
+
+    with pytest.raises(ValueError, match="must remain on after adoption"):
+        did_staggered_twfe(df)
+
+
 def test_staggered_generator_rejects_too_few_periods() -> None:
     with pytest.raises(ValueError, match="at least 4 periods"):
         generate_staggered(n_units=10, n_periods=3)

@@ -137,7 +137,7 @@ def did_staggered_twfe(df: pd.DataFrame) -> Estimate:
     if df.empty:
         raise ValueError("staggered DiD data must contain at least one row")
 
-    work = _require_finite_numeric_columns(df, ("treatment", "outcome"))
+    work = _require_finite_numeric_columns(df, ("treatment", "period", "outcome"))
     if not work["treatment"].isin((0, 1)).all():
         raise ValueError("treatment must contain only binary 0/1 values")
     if work["unit"].isna().any() or work["period"].isna().any():
@@ -147,6 +147,10 @@ def did_staggered_twfe(df: pd.DataFrame) -> Estimate:
             "staggered DiD panel must contain at most one observation per unit and period"
         )
     treatment_counts = work.groupby("unit", observed=True)["treatment"].nunique()
+    for _, unit_rows in work.groupby("unit", observed=True, sort=False):
+        ordered_treatment = unit_rows.sort_values("period")["treatment"]
+        if ordered_treatment.diff().lt(0).any():
+            raise ValueError("staggered treatment must remain on after adoption")
     if (treatment_counts > 1).sum() == 0:
         raise ValueError("staggered DiD data must include treatment adoption over time")
     if work["treatment"].nunique() != 2:
