@@ -13,7 +13,17 @@ import statsmodels.api as sm
 class Estimate:
     name: str
     ate_hat: float
-    diagnostics: dict[str, float] = field(default_factory=dict)
+    diagnostics: dict[str, float | bool | None] = field(default_factory=dict)
+
+
+def _p_value_diagnostics(value: float) -> dict[str, float | bool | None]:
+    """Do not encode floating-point underflow as an exact zero probability."""
+    p_value = float(value)
+    underflow = p_value == 0.0
+    return {
+        "p_value": None if underflow else p_value,
+        "p_value_underflow": underflow,
+    }
 
 
 def _require_both_treatment_arms(df: pd.DataFrame) -> None:
@@ -123,7 +133,7 @@ def did_twfe(df: pd.DataFrame) -> Estimate:
         float(model.params["treat_post"]),
         {
             "clustered_se": float(model.bse["treat_post"]),
-            "p_value": float(model.pvalues["treat_post"]),
+            **_p_value_diagnostics(model.pvalues["treat_post"]),
         },
     )
 
@@ -166,7 +176,7 @@ def did_staggered_twfe(df: pd.DataFrame) -> Estimate:
         float(model.params["treatment"]),
         {
             "clustered_se": float(model.bse["treatment"]),
-            "p_value": float(model.pvalues["treatment"]),
+            **_p_value_diagnostics(model.pvalues["treatment"]),
         },
     )
 

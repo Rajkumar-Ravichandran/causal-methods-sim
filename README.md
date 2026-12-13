@@ -33,6 +33,8 @@ _IPW with extreme propensity scores_ blows up variance. This demo clips propensi
 
 The two-way fixed-effects DiD reports standard errors clustered by unit to account for repeated observations within each unit. The `staggered` scenario simulates two adoption cohorts and never-treated controls, with a homogeneous effect, no anticipation, and parallel untreated trends. It uses a separate unit and period fixed-effects estimator with unit-clustered inference. This design does not claim conventional TWFE is valid with heterogeneous effects or already-treated comparisons.
 
+Very small p-values are not rounded to zero. If the numeric result underflows, the report uses `null` for `p_value` and sets `p_value_underflow` to `true`; this does not mean the probability is exactly zero.
+
 ## Critic FAQ
 
 **Skeptic:** “This is toy data.”  

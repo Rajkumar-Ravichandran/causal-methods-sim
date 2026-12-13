@@ -27,7 +27,12 @@ def run_scenario(name: str, seed: int = 0) -> dict:
                 "ate_hat": round(est.ate_hat, 4),
                 "true_ate": meta.true_ate,
                 "bias": round(bias, 4),
-                **{key: round(value, 4) for key, value in est.diagnostics.items()},
+                **{
+                    key: value
+                    if key in {"p_value", "p_value_underflow"} or value is None
+                    else round(value, 4)
+                    for key, value in est.diagnostics.items()
+                },
             }
         )
     return {
@@ -143,7 +148,9 @@ def main(argv: list[str] | None = None) -> None:
             if interval_metrics:
                 print(f"    Normal-approximation 95% CI metrics: {interval_metrics}")
             inference = {
-                key: value for key, value in row.items() if key in {"clustered_se", "p_value"}
+                key: value
+                for key, value in row.items()
+                if key in {"clustered_se", "p_value", "p_value_underflow"}
             }
             if inference:
                 print(f"    Clustered inference: {inference}")
