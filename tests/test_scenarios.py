@@ -55,7 +55,8 @@ def test_did_reports_unit_clustered_inference() -> None:
     estimate = out["estimates"][0]
 
     assert estimate["clustered_se"] > 0
-    assert 0 <= estimate["p_value"] <= 1
+    assert estimate["p_value"] is None
+    assert estimate["p_value_underflow"] is True
 
 
 def test_staggered_adoption_recovers_effect_with_clustered_inference() -> None:
@@ -65,8 +66,30 @@ def test_staggered_adoption_recovers_effect_with_clustered_inference() -> None:
     assert estimate["estimator"] == "staggered_twfe"
     assert abs(estimate["bias"]) < 0.35
     assert estimate["clustered_se"] > 0
-    assert 0 <= estimate["p_value"] <= 1
+    assert estimate["p_value"] is None or 0 < estimate["p_value"] <= 1
+    assert estimate["p_value_underflow"] is (estimate["p_value"] is None)
     assert "different periods across cohorts" in result["assumption_note"]
+
+
+def test_run_scenario_preserves_small_nonzero_p_value(monkeypatch) -> None:
+    from causim.cli import run_scenario
+    from causim.estimators import Estimate
+
+    monkeypatch.setattr(
+        "causim.cli.run_for_scenario",
+        lambda _name, _data: [
+            Estimate(
+                "did_twfe",
+                2.0,
+                {"clustered_se": 0.2, "p_value": 0.00001234, "p_value_underflow": False},
+            )
+        ],
+    )
+
+    estimate = run_scenario("did", seed=42)["estimates"][0]
+
+    assert estimate["p_value"] == 0.00001234
+    assert estimate["p_value_underflow"] is False
 
 
 def test_staggered_estimator_rejects_static_treatment() -> None:
