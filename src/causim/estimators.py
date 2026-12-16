@@ -13,7 +13,7 @@ import statsmodels.api as sm
 class Estimate:
     name: str
     ate_hat: float
-    diagnostics: dict[str, float | bool | None] = field(default_factory=dict)
+    diagnostics: dict[str, float | int | bool | str | None] = field(default_factory=dict)
 
 
 def _p_value_diagnostics(value: float) -> dict[str, float | bool | None]:
@@ -127,13 +127,22 @@ def did_twfe(df: pd.DataFrame) -> Estimate:
     )
     x = pd.concat([fixed_effects, work[["treat_post"]]], axis=1)
     x = sm.add_constant(x, has_constant="add")
-    model = sm.OLS(work["outcome"], x).fit(cov_type="cluster", cov_kwds={"groups": work["unit"]})
+    model = sm.OLS(work["outcome"], x).fit(
+        cov_type="cluster",
+        cov_kwds={"groups": work["unit"], "use_correction": True, "df_correction": True},
+        use_t=True,
+    )
+    interval = model.conf_int(alpha=0.05).loc["treat_post"]
     return Estimate(
         "did_twfe",
         float(model.params["treat_post"]),
         {
             "clustered_se": float(model.bse["treat_post"]),
             **_p_value_diagnostics(model.pvalues["treat_post"]),
+            "cluster_count": int(work["unit"].nunique()),
+            "inference_df": int(model.df_resid_inference),
+            "ci95_lower": float(interval.iloc[0]),
+            "ci95_upper": float(interval.iloc[1]),
         },
     )
 
@@ -170,13 +179,22 @@ def did_staggered_twfe(df: pd.DataFrame) -> Estimate:
         work[["unit", "period"]].astype("category"), drop_first=True, dtype=float
     )
     x = sm.add_constant(pd.concat([fixed_effects, work[["treatment"]]], axis=1), has_constant="add")
-    model = sm.OLS(work["outcome"], x).fit(cov_type="cluster", cov_kwds={"groups": work["unit"]})
+    model = sm.OLS(work["outcome"], x).fit(
+        cov_type="cluster",
+        cov_kwds={"groups": work["unit"], "use_correction": True, "df_correction": True},
+        use_t=True,
+    )
+    interval = model.conf_int(alpha=0.05).loc["treatment"]
     return Estimate(
         "staggered_twfe",
         float(model.params["treatment"]),
         {
             "clustered_se": float(model.bse["treatment"]),
             **_p_value_diagnostics(model.pvalues["treatment"]),
+            "cluster_count": int(work["unit"].nunique()),
+            "inference_df": int(model.df_resid_inference),
+            "ci95_lower": float(interval.iloc[0]),
+            "ci95_upper": float(interval.iloc[1]),
         },
     )
 

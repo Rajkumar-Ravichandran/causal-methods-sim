@@ -55,8 +55,11 @@ def test_did_reports_unit_clustered_inference() -> None:
     estimate = out["estimates"][0]
 
     assert estimate["clustered_se"] > 0
-    assert estimate["p_value"] is None
-    assert estimate["p_value_underflow"] is True
+    assert estimate["p_value"] is None or 0 < estimate["p_value"] <= 1
+    assert estimate["p_value_underflow"] is (estimate["p_value"] is None)
+    assert estimate["cluster_count"] == 400
+    assert estimate["inference_df"] == 399
+    assert estimate["ci95_lower"] < estimate["ate_hat"] < estimate["ci95_upper"]
 
 
 def test_staggered_adoption_recovers_effect_with_clustered_inference() -> None:
@@ -69,6 +72,31 @@ def test_staggered_adoption_recovers_effect_with_clustered_inference() -> None:
     assert estimate["p_value"] is None or 0 < estimate["p_value"] <= 1
     assert estimate["p_value_underflow"] is (estimate["p_value"] is None)
     assert "different periods across cohorts" in result["assumption_note"]
+
+
+def test_did_uses_cluster_count_for_small_sample_t_inference() -> None:
+    import pandas as pd
+
+    rows = []
+    for unit in range(12):
+        treated = int(unit < 6)
+        for period in (0, 1):
+            post = int(period == 1)
+            noise = ((unit % 3) - 1) * 0.25 if post else 0.0
+            rows.append({
+                "unit": unit,
+                "period": period,
+                "treated": treated,
+                "post": post,
+                "outcome": 0.1 * unit + 0.4 * post + treated * post + noise,
+            })
+
+    estimate = did_twfe(pd.DataFrame(rows))
+    interval_width = estimate.diagnostics["ci95_upper"] - estimate.diagnostics["ci95_lower"]
+
+    assert estimate.diagnostics["cluster_count"] == 12
+    assert estimate.diagnostics["inference_df"] == 11
+    assert interval_width > 2 * 1.96 * estimate.diagnostics["clustered_se"]
 
 
 def test_run_scenario_preserves_small_nonzero_p_value(monkeypatch) -> None:
@@ -166,14 +194,16 @@ def test_monte_carlo_reports_clustered_interval_calibration(scenario: str) -> No
     result = run_monte_carlo(scenario, repetitions=4, seed=11)
     row = result["estimates"][0]
 
-    assert 0 <= row["normal_95_ci_coverage"] <= 1
-    assert row["normal_95_ci_mean_width"] > 0
+    assert 0 <= row["cluster_t_95_ci_coverage"] <= 1
+    assert row["cluster_t_95_ci_mean_width"] > 0
+    assert row["cluster_count"] == 400
+    assert row["inference_df"] == 399
 
 
 def test_monte_carlo_omits_interval_calibration_without_standard_errors() -> None:
     result = run_monte_carlo("randomized", repetitions=4, seed=11)
 
-    assert not any(key.startswith("normal_95_ci_") for key in result["estimates"][0])
+    assert not any(key.startswith("cluster_t_95_ci_") for key in result["estimates"][0])
 
 
 @pytest.mark.parametrize("repetitions", [0, 1, 1.5, True])

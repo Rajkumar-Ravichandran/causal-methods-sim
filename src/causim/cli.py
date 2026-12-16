@@ -10,8 +10,6 @@ import numpy as np
 from causim.dgp import GENERATORS
 from causim.estimators import run_for_scenario
 
-_NORMAL_95_CRITICAL_VALUE = 1.96
-
 
 def run_scenario(name: str, seed: int = 0) -> dict:
     if name not in GENERATORS:
@@ -29,7 +27,9 @@ def run_scenario(name: str, seed: int = 0) -> dict:
                 "bias": round(bias, 4),
                 **{
                     key: value
-                    if key in {"p_value", "p_value_underflow"} or value is None
+                    if key in {"p_value", "p_value_underflow"}
+                    or isinstance(value, (str, bool, int))
+                    or value is None
                     else round(value, 4)
                     for key, value in est.diagnostics.items()
                 },
@@ -74,14 +74,14 @@ def run_monte_carlo(name: str, repetitions: int = 100, seed: int = 0) -> dict:
             "mc_se_mean": float(np.std(estimates, ddof=1) / np.sqrt(repetitions)),
         }
         if all("clustered_se" in result.diagnostics for result in estimator_runs):
-            standard_errors = np.array(
-                [result.diagnostics["clustered_se"] for result in estimator_runs]
-            )
-            half_widths = _NORMAL_95_CRITICAL_VALUE * standard_errors
+            lower = np.array([result.diagnostics["ci95_lower"] for result in estimator_runs])
+            upper = np.array([result.diagnostics["ci95_upper"] for result in estimator_runs])
             summary.update(
                 {
-                    "normal_95_ci_coverage": float(np.mean(np.abs(errors) <= half_widths)),
-                    "normal_95_ci_mean_width": float(np.mean(2 * half_widths)),
+                    "cluster_t_95_ci_coverage": float(np.mean((lower <= true_ate) & (true_ate <= upper))),
+                    "cluster_t_95_ci_mean_width": float(np.mean(upper - lower)),
+                    "cluster_count": int(estimator_runs[0].diagnostics["cluster_count"]),
+                    "inference_df": int(estimator_runs[0].diagnostics["inference_df"]),
                 }
             )
         summaries.append(summary)
@@ -142,18 +142,16 @@ def main(argv: list[str] | None = None) -> None:
             }
             if diagnostics:
                 print(f"    IPW diagnostics: {diagnostics}")
-            interval_metrics = {
-                key: value for key, value in row.items() if key.startswith("normal_95_ci_")
-            }
+            interval_metrics = {key: value for key, value in row.items() if key.startswith("cluster_t_95_ci_")}
             if interval_metrics:
-                print(f"    Normal-approximation 95% CI metrics: {interval_metrics}")
+                print(f"    Cluster t-reference 95% CI metrics: {interval_metrics}")
             inference = {
                 key: value
                 for key, value in row.items()
-                if key in {"clustered_se", "p_value", "p_value_underflow"}
+                if key in {"clustered_se", "p_value", "p_value_underflow", "cluster_count", "inference_df", "ci95_lower", "ci95_upper"}
             }
             if inference:
-                print(f"    Clustered inference: {inference}")
+                print(f"    Clustered t-reference inference: {inference}")
 
 
 if __name__ == "__main__":
