@@ -1,0 +1,87 @@
+{
+  "limitations": [
+    "Synthetic data with fixed data-generating processes.",
+    "Coverage rates are Monte Carlo estimates with Wilson score intervals.",
+    "Results do not establish validity for other populations, designs, or treatment-effect patterns."
+  ],
+  "repetitions_per_scenario": 200,
+  "scenarios": {
+    "did": {
+      "assumption_note": "Parallel trends for treated and control in the absence of treatment.",
+      "estimates": [
+        {
+          "cluster_count": 400,
+          "cluster_t_95_ci_coverage": 0.975,
+          "cluster_t_95_ci_coverage_mcse": 0.011039701082909813,
+          "cluster_t_95_ci_coverage_wilson_95_lower": 0.942821659593358,
+          "cluster_t_95_ci_coverage_wilson_95_upper": 0.9892752803482386,
+          "cluster_t_95_ci_mean_width": 0.1878418365814275,
+          "empirical_bias": -0.0016807698322967779,
+          "estimate_sd": 0.044871643579193835,
+          "estimator": "did_twfe",
+          "inference_df": 399,
+          "mc_se_mean": 0.0031729043457833766,
+          "mean_estimate": 2.9983192301677035,
+          "rmse": 0.044790870305675856,
+          "true_ate": 3.0
+        }
+      ],
+      "n_rows_per_replication": 2400,
+      "repetitions": 200,
+      "scenario": "did",
+      "seed_start": 3100
+    },
+    "did_violation": {
+      "assumption_note": "Treated units have a differential pre-trend; DiD is biased.",
+      "estimates": [
+        {
+          "cluster_count": 400,
+          "cluster_t_95_ci_coverage": 0.0,
+          "cluster_t_95_ci_coverage_mcse": 0.0,
+          "cluster_t_95_ci_coverage_wilson_95_lower": 0.0,
+          "cluster_t_95_ci_coverage_wilson_95_upper": 0.018845326377266575,
+          "cluster_t_95_ci_mean_width": 0.17594954701180537,
+          "empirical_bias": 0.4477903499078363,
+          "estimate_sd": 0.042022166217491094,
+          "estimator": "did_twfe",
+          "inference_df": 399,
+          "mc_se_mean": 0.0029714158692536203,
+          "mean_estimate": 3.4477903499078364,
+          "rmse": 0.4497479634327707,
+          "true_ate": 3.0
+        }
+      ],
+      "n_rows_per_replication": 2400,
+      "repetitions": 200,
+      "scenario": "did_violation",
+      "seed_start": 3100
+    },
+    "staggered": {
+      "assumption_note": "Treatment starts in different periods across cohorts; effects are homogeneous, with no anticipation and parallel untreated trends.",
+      "estimates": [
+        {
+          "cluster_count": 400,
+          "cluster_t_95_ci_coverage": 0.97,
+          "cluster_t_95_ci_coverage_mcse": 0.012062338081814825,
+          "cluster_t_95_ci_coverage_wilson_95_lower": 0.9361057075454807,
+          "cluster_t_95_ci_coverage_wilson_95_upper": 0.9861796856598887,
+          "cluster_t_95_ci_mean_width": 0.15293072281021225,
+          "empirical_bias": -0.003825297454528035,
+          "estimate_sd": 0.03504947899428835,
+          "estimator": "staggered_twfe",
+          "inference_df": 399,
+          "mc_se_mean": 0.0024783724273916745,
+          "mean_estimate": 1.996174702545472,
+          "rmse": 0.03517039306714987,
+          "true_ate": 2.0
+        }
+      ],
+      "n_rows_per_replication": 3200,
+      "repetitions": 200,
+      "scenario": "staggered",
+      "seed_start": 3100
+    }
+  },
+  "seed_start": 3100,
+  "study": "clustered-did-interval-coverage"
+}

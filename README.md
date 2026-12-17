@@ -18,7 +18,10 @@ causim confounded --seed 10 --repetitions 200 --json
 ```
 
 The Monte Carlo summary reports mean estimate, empirical bias, RMSE, estimate standard deviation,
-and Monte Carlo standard error of the mean. A single-seed run remains the default.
+and Monte Carlo standard error of the mean. For clustered DiD intervals, it also reports empirical
+coverage, the binomial Monte Carlo standard error, and a 95% Wilson interval for the coverage rate.
+This interval shows simulation uncertainty when the observed rate is zero or one. A single-seed run
+remains the default.
 For estimators that report unit-clustered standard errors, inference uses a t reference with
 degrees of freedom based on the number of independent units. Repeated runs report empirical
 coverage and mean width for those 95% confidence intervals. Coverage is a simulation diagnostic,
@@ -42,5 +45,6 @@ Very small p-values are not rounded to zero. If the numeric result underflows, t
 **Response:** The point is **signed bias direction** when parallel trends or ignorability fail, not realistic effect sizes.
 
 See [CASE_STUDY.md](CASE_STUDY.md) and [PLAN.md](PLAN.md).
+See [CALIBRATION.md](CALIBRATION.md) for a 200-seed coverage study with Wilson intervals and a reproducible JSON artifact.
 
 MIT License.

@@ -1,6 +1,6 @@
 import pytest
 
-from causim.cli import main, run_monte_carlo, run_scenario
+from causim.cli import _wilson_interval, main, run_monte_carlo, run_scenario
 from causim.dgp import (
     generate_confounded,
     generate_did,
@@ -246,9 +246,28 @@ def test_monte_carlo_reports_clustered_interval_calibration(scenario: str) -> No
     row = result["estimates"][0]
 
     assert 0 <= row["cluster_t_95_ci_coverage"] <= 1
+    assert row["cluster_t_95_ci_coverage_mcse"] >= 0
+    assert 0 <= row["cluster_t_95_ci_coverage_wilson_95_lower"] <= row["cluster_t_95_ci_coverage"]
+    assert row["cluster_t_95_ci_coverage"] <= row["cluster_t_95_ci_coverage_wilson_95_upper"] <= 1
     assert row["cluster_t_95_ci_mean_width"] > 0
     assert row["cluster_count"] == 400
     assert row["inference_df"] == 399
+
+
+def test_wilson_coverage_interval_remains_informative_at_zero_and_full_coverage() -> None:
+    zero_lower, zero_upper = _wilson_interval(0, 200)
+    full_lower, full_upper = _wilson_interval(200, 200)
+
+    assert zero_lower == 0
+    assert zero_upper == pytest.approx(0.018845, abs=1e-6)
+    assert full_lower == pytest.approx(0.981155, abs=1e-6)
+    assert full_upper == 1
+
+
+@pytest.mark.parametrize("successes,total", [(-1, 5), (6, 5), (0, 0)])
+def test_wilson_coverage_interval_rejects_invalid_counts(successes: int, total: int) -> None:
+    with pytest.raises(ValueError, match="non-empty binomial sample"):
+        _wilson_interval(successes, total)
 
 
 def test_monte_carlo_omits_interval_calibration_without_standard_errors() -> None:
