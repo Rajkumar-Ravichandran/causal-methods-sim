@@ -11,6 +11,26 @@ from causim.dgp import GENERATORS
 from causim.estimators import run_for_scenario
 
 
+def _wilson_interval(
+    successes: int, total: int, z_score: float = 1.959963984540054
+) -> tuple[float, float]:
+    """Return a Wilson score interval for a binomial proportion."""
+    if total < 1 or successes < 0 or successes > total:
+        raise ValueError("successes and total must define a non-empty binomial sample")
+    proportion = successes / total
+    z_squared = z_score**2
+    denominator = 1 + z_squared / total
+    center = (proportion + z_squared / (2 * total)) / denominator
+    half_width = (
+        z_score
+        * np.sqrt(proportion * (1 - proportion) / total + z_squared / (4 * total**2))
+        / denominator
+    )
+    lower = 0.0 if successes == 0 else max(0.0, float(center - half_width))
+    upper = 1.0 if successes == total else min(1.0, float(center + half_width))
+    return lower, upper
+
+
 def run_scenario(name: str, seed: int = 0) -> dict:
     if name not in GENERATORS:
         raise SystemExit(f"unknown scenario: {name}; choose from {sorted(GENERATORS)}")
@@ -76,9 +96,17 @@ def run_monte_carlo(name: str, repetitions: int = 100, seed: int = 0) -> dict:
         if all("clustered_se" in result.diagnostics for result in estimator_runs):
             lower = np.array([result.diagnostics["ci95_lower"] for result in estimator_runs])
             upper = np.array([result.diagnostics["ci95_upper"] for result in estimator_runs])
+            covered = (lower <= true_ate) & (true_ate <= upper)
+            coverage = float(np.mean(covered))
+            coverage_interval = _wilson_interval(int(np.sum(covered)), repetitions)
             summary.update(
                 {
-                    "cluster_t_95_ci_coverage": float(np.mean((lower <= true_ate) & (true_ate <= upper))),
+                    "cluster_t_95_ci_coverage": coverage,
+                    "cluster_t_95_ci_coverage_mcse": float(
+                        np.sqrt(coverage * (1 - coverage) / repetitions)
+                    ),
+                    "cluster_t_95_ci_coverage_wilson_95_lower": coverage_interval[0],
+                    "cluster_t_95_ci_coverage_wilson_95_upper": coverage_interval[1],
                     "cluster_t_95_ci_mean_width": float(np.mean(upper - lower)),
                     "cluster_count": int(estimator_runs[0].diagnostics["cluster_count"]),
                     "inference_df": int(estimator_runs[0].diagnostics["inference_df"]),
@@ -142,13 +170,24 @@ def main(argv: list[str] | None = None) -> None:
             }
             if diagnostics:
                 print(f"    IPW diagnostics: {diagnostics}")
-            interval_metrics = {key: value for key, value in row.items() if key.startswith("cluster_t_95_ci_")}
+            interval_metrics = {
+                key: value for key, value in row.items() if key.startswith("cluster_t_95_ci_")
+            }
             if interval_metrics:
                 print(f"    Cluster t-reference 95% CI metrics: {interval_metrics}")
             inference = {
                 key: value
                 for key, value in row.items()
-                if key in {"clustered_se", "p_value", "p_value_underflow", "cluster_count", "inference_df", "ci95_lower", "ci95_upper"}
+                if key
+                in {
+                    "clustered_se",
+                    "p_value",
+                    "p_value_underflow",
+                    "cluster_count",
+                    "inference_df",
+                    "ci95_lower",
+                    "ci95_upper",
+                }
             }
             if inference:
                 print(f"    Clustered t-reference inference: {inference}")
