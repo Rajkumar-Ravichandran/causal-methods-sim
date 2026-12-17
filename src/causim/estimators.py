@@ -69,7 +69,19 @@ def ipw_ate(df: pd.DataFrame) -> Estimate:
     df = _require_finite_numeric_columns(df, ("outcome", "confounder"))
     _require_both_treatment_arms(df)
     x = sm.add_constant(df[["confounder"]])
-    raw_prop = sm.Logit(df["treatment"], x).fit(disp=0).predict()
+    try:
+        fitted = sm.Logit(df["treatment"], x).fit(disp=0)
+    except (np.linalg.LinAlgError, ValueError) as exc:
+        raise ValueError(
+            "IPW propensity model could not be fit; check treatment separation and covariate variation"
+        ) from exc
+    if not bool(getattr(fitted, "mle_retvals", {}).get("converged", True)):
+        raise ValueError(
+            "IPW propensity model did not converge; check treatment separation and covariate variation"
+        )
+    raw_prop = np.asarray(fitted.predict(), dtype=float)
+    if not np.isfinite(raw_prop).all():
+        raise ValueError("IPW propensity model returned non-finite scores")
     prop = np.clip(raw_prop, 0.05, 0.95)
     w1 = df["treatment"] / prop
     w0 = (1 - df["treatment"]) / (1 - prop)

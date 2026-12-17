@@ -42,6 +42,55 @@ def test_ipw_reports_overlap_and_weight_concentration() -> None:
     assert 0 < ipw["ess_control"] <= out["n_rows"]
 
 
+def test_ipw_reports_actionable_error_when_propensity_model_is_separated() -> None:
+    import pandas as pd
+    from statsmodels.tools.sm_exceptions import ConvergenceWarning, PerfectSeparationWarning
+
+    df = pd.DataFrame(
+        {
+            "treatment": [0, 0, 0, 1, 1, 1],
+            "confounder": [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0],
+            "outcome": [0.1, 0.3, -0.2, 1.1, 0.9, 1.4],
+        }
+    )
+
+    with (
+        pytest.warns((ConvergenceWarning, PerfectSeparationWarning)),
+        pytest.raises(ValueError, match="IPW propensity model did not converge"),
+    ):
+        ipw_ate(df)
+
+
+def test_ipw_rejects_nonfinite_predicted_propensities(monkeypatch) -> None:
+    import pandas as pd
+
+    class FakeLogit:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def fit(self, **_kwargs):
+            class Result:
+                def __init__(self):
+                    self.mle_retvals = {"converged": True}
+
+                def predict(self):
+                    return [0.2, float("nan"), 0.8, 0.9]
+
+            return Result()
+
+    monkeypatch.setattr("causim.estimators.sm.Logit", FakeLogit)
+    df = pd.DataFrame(
+        {
+            "treatment": [0, 1, 0, 1],
+            "confounder": [-1.0, 1.0, -0.5, 0.5],
+            "outcome": [0.1, 0.9, -0.2, 1.1],
+        }
+    )
+
+    with pytest.raises(ValueError, match="non-finite scores"):
+        ipw_ate(df)
+
+
 def test_did_violation_increases_bias() -> None:
     ok = run_scenario("did", seed=1)
     bad = run_scenario("did_violation", seed=1)
@@ -83,13 +132,15 @@ def test_did_uses_cluster_count_for_small_sample_t_inference() -> None:
         for period in (0, 1):
             post = int(period == 1)
             noise = ((unit % 3) - 1) * 0.25 if post else 0.0
-            rows.append({
-                "unit": unit,
-                "period": period,
-                "treated": treated,
-                "post": post,
-                "outcome": 0.1 * unit + 0.4 * post + treated * post + noise,
-            })
+            rows.append(
+                {
+                    "unit": unit,
+                    "period": period,
+                    "treated": treated,
+                    "post": post,
+                    "outcome": 0.1 * unit + 0.4 * post + treated * post + noise,
+                }
+            )
 
     estimate = did_twfe(pd.DataFrame(rows))
     interval_width = estimate.diagnostics["ci95_upper"] - estimate.diagnostics["ci95_lower"]
